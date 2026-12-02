@@ -2,9 +2,12 @@
 # Builds build/OpenUnikeyIM.app, the InputMethodKit input method, signs it like
 # build-app.sh, installs it, registers it and selects it as the input source.
 # Rebuild in the existing system location when present; otherwise use ~/Library.
+# Only the InputMethodKit flow needs it: pair it with scripts/build-app.sh --imk.
 #
 # --system installs into /Library/Input Methods instead (asks for sudo).
 # --user explicitly moves it back to ~/Library/Input Methods.
+# --uninstall leaves and disables the input source and removes every installed
+#   copy, for going back to the event tap flow. Builds nothing.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -20,8 +23,9 @@ if [[ "$LOCATION" == "--system" ]] ||
 fi
 if [[ "$LOCATION" == "--system" || "$LOCATION" == "--user" ]]; then shift; fi
 CONFIG="${1:-release}"
+if [[ "$LOCATION" == "--uninstall" && $# -eq 1 ]]; then CONFIG="release"; shift; fi
 if [[ $# -gt 1 || ( "$CONFIG" != "release" && "$CONFIG" != "debug" ) ]]; then
-    echo "Usage: $0 [--system|--user] [release|debug]" >&2
+    echo "Usage: $0 [--system|--user] [release|debug] | --uninstall" >&2
     exit 2
 fi
 # Runs a command with sudo when it touches the system folder.
@@ -29,6 +33,19 @@ in_dir() {
     local dir="$1"; shift
     if [[ "$dir" == "$SYSTEM_DIR" ]]; then sudo "$@"; else "$@"; fi
 }
+if [[ "$LOCATION" == "--uninstall" ]]; then
+    # While it is still registered: select the keyboard layout, disable the
+    # source. Not through the installed binary: an older one knows no such
+    # option and would start serving instead.
+    swift "$ROOT/scripts/remove-input-source.swift" || true
+    pkill -x OpenUnikeyIM || true
+    for dir in "$USER_DIR" "$SYSTEM_DIR"; do
+        [[ -e "$dir/OpenUnikeyIM.app" ]] || continue
+        in_dir "$dir" rm -rf "$dir/OpenUnikeyIM.app"
+        echo "Removed $dir/OpenUnikeyIM.app"
+    done
+    exit 0
+fi
 APP="$ROOT/build/OpenUnikeyIM.app"
 INSTALLED="$INSTALL_DIR/OpenUnikeyIM.app"
 STALE="$STALE_DIR/OpenUnikeyIM.app"

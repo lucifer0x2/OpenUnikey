@@ -25,6 +25,7 @@ SH
 cat > "$FIXTURE/bin/swift" <<'SH'
 #!/usr/bin/env bash
 if [[ "$*" == *--show-bin-path* ]]; then echo "$INSTALLER_TEST_BIN"; fi
+if [[ "$*" == *remove-input-source.swift ]]; then echo "swift:${*##*/}" >> "$INSTALLER_TEST_LOG"; fi
 SH
 for command in sudo codesign pkill killall; do
     cat > "$FIXTURE/bin/$command" <<'SH'
@@ -79,4 +80,15 @@ require test "$refresh_line" -lt "$register_line"
 if run_installer --invalid; then echo 'accepted invalid arguments' >&2; exit 1; fi
 require test ! -s "$INSTALLER_TEST_LOG"
 require rg -q '^Usage:' "$FIXTURE/output"
-echo 'PASS: installer location, move ordering, explicit rollback, argument validation'
+
+# Uninstall disables the source without running the installed binary (an old
+# one would start serving), stops it, removes the bundle and builds nothing.
+run_installer --uninstall
+require test ! -e "$FIXTURE/user/OpenUnikeyIM.app"
+require rg -Fxq 'swift:remove-input-source.swift' "$INSTALLER_TEST_LOG"
+require rg -Fxq 'pkill:-x OpenUnikeyIM' "$INSTALLER_TEST_LOG"
+if rg -q '^register:' "$INSTALLER_TEST_LOG"; then exit 1; fi
+require rg -q "Removed $FIXTURE/user/OpenUnikeyIM.app" "$FIXTURE/output"
+if rg -q '^codesign:' "$INSTALLER_TEST_LOG"; then exit 1; fi
+if run_installer --uninstall debug; then echo 'accepted --uninstall with a config' >&2; exit 1; fi
+echo 'PASS: installer location, move ordering, explicit rollback, uninstall, argument validation'

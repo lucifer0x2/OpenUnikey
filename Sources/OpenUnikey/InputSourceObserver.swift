@@ -1,16 +1,15 @@
 import Carbon
 import Foundation
 import OpenUnikeyShared
-import VietCore
 
-/// Follows the selected input source. While it is OpenUnikey's input method,
-/// the taps let every key through (the switch key included: the input method
-/// sees it); otherwise they watch for the switch key only.
+/// Follows the selected macOS input source: whether it is OpenUnikey's input
+/// method. What that means for typing is up to the ModeSwitch using it.
 @MainActor
 final class InputSourceObserver {
     private var token: NSObjectProtocol?
-    private(set) var isVietnamese = false
+    private(set) var isInputMethodSelected = false
 
+    /// Reads the current source, then calls `onChange` after each change.
     func start(onChange: @escaping @MainActor () -> Void) {
         update()
         token = DistributedNotificationCenter.default().addObserver(
@@ -25,7 +24,6 @@ final class InputSourceObserver {
     }
 
     private func update() {
-        isVietnamese = InputSources.isVietnameseSelected
-        vk_set_input_method_active(isVietnamese)
+        isInputMethodSelected = InputSources.isVietnameseSelected
     }
 }

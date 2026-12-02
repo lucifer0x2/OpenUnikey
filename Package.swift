@@ -1,5 +1,12 @@
 // swift-tools-version: 6.0
+import Foundation
 import PackageDescription
+
+// Build option: OPENUNIKEY_IMK=1 builds the menu bar app for the InputMethodKit
+// flow (the OpenUnikeyIM input method types and the macOS input source is V/E)
+// instead of the default, where the event tap types. scripts/build-app.sh --imk
+// sets it.
+let usesInputMethod = ProcessInfo.processInfo.environment["OPENUNIKEY_IMK"] == "1"
 
 let package = Package(
     name: "OpenUnikey",
@@ -21,19 +28,21 @@ let package = Package(
             dependencies: ["VietCore"],
             linkerSettings: [.linkedFramework("Carbon")]
         ),
-        // Menu bar app: V/E status item, menu, preferences, permissions,
-        // and the switch key while another input source is selected.
+        // Menu bar app: V/E status item, menu, preferences, permissions. Its
+        // taps type, or with OPENUNIKEY_IMK only catch the switch key.
         .executableTarget(
             name: "OpenUnikey",
             dependencies: ["VietCore", "OpenUnikeyShared"],
+            swiftSettings: usesInputMethod ? [.define("OPENUNIKEY_IMK")] : [],
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("Carbon"),
                 .linkedFramework("ServiceManagement"),
             ]
         ),
-        // Input method (InputMethodKit): gets keys inside the focused app, so
-        // keys WindowServer routes past the event taps still get typed.
+        // Input method (InputMethodKit), used only with OPENUNIKEY_IMK: gets
+        // keys inside the focused app, so keys WindowServer routes past the
+        // event taps still get typed.
         .executableTarget(
             name: "OpenUnikeyIM",
             dependencies: ["VietCore", "OpenUnikeyShared"],

@@ -24,6 +24,7 @@ extension TypingSwitchKey {
 @MainActor
 final class Preferences {
     private enum Key {
+        static let vietnamese = "vietnamese"
         static let inputMethod = "inputMethod"
         static let modernStyle = "modernStyle"
         static let freeMarking = "freeMarking"
@@ -40,11 +41,17 @@ final class Preferences {
 
     init() {
         defaults.register(defaults: [
+            Key.vietnamese: true,
             Key.clickToToggle: true,
             Key.mouseSwitchesSpaces: false,
         ])
     }
 
+    /// V/E in the event tap flow; with the input method the input source is.
+    var vietnamese: Bool {
+        get { defaults.bool(forKey: Key.vietnamese) }
+        set { defaults.set(newValue, forKey: Key.vietnamese) }
+    }
     var inputMethod: InputMethod {
         get { typingSettings.engine.method }
         set { defaults.set(newValue.rawValue, forKey: Key.inputMethod) }
@@ -87,15 +94,13 @@ final class Preferences {
         set { defaults.set(newValue, forKey: Key.mouseSwitchesSpaces) }
     }
 
-    /// Pushes every typing setting to the core.
+    /// Pushes every typing setting to the core, and tells the input method
+    /// (when installed) to read them again. V/E belongs to the ModeSwitch.
     func applyToCore() {
         let settings = typingSettings
         var options = settings.engine.coreOptions
         vk_set_options(&options)
         vk_set_switch_key(settings.switchKey.core)
-        // The input method types; the taps only catch the switch key while
-        // another input source is selected.
-        vk_set_vietnamese(false)
         TypingSettings.publishChange(from: defaults)
     }
 
