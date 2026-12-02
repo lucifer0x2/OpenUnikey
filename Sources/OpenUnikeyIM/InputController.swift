@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import InputMethodKit
 import OpenUnikeyShared
 import VietCore
@@ -9,9 +10,12 @@ import VietCore
 /// The keys arrive inside the focused app, after WindowServer has routed them,
 /// so a key it delivers past every event tap (ViewBridge remote views) still
 /// reaches the engine. Rewrites commit synchronously through IMKTextInput,
-/// with no marked text or synthetic event round trips.
+/// using native marked text when document-relative rewrites are unavailable.
 @objc(OpenUnikeyInputController)
 final class InputController: IMKInputController {
+    private let markedWord = MarkedWord()
+    // IMK uses this sentinel to operate on the active mark or selection.
+    private let insertionPoint = NSRange(location: NSNotFound, length: NSNotFound)
     private var replacement = CommittedTextReplacement()
     private var currentClient: IMKTextInput?
 
@@ -25,14 +29,32 @@ final class InputController: IMKInputController {
         switch event.type {
         case .keyDown, .flagsChanged:
             let client = sender as? IMKTextInput
-            ImSettings.refreshIfChanged(clientBundleID: client?.bundleIdentifier())
+            let bundleID = client?.bundleIdentifier()
+            ImSettings.refreshIfChanged(clientBundleID: bundleID)
             guard let cgEvent = event.cgEvent else { return false }
             // The CGEvent rebuilt from the NSEvent has no text; the engine needs it.
             if event.type == .keyDown, let text = event.characters {
                 let units = Array(text.utf16)
                 cgEvent.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
             }
-            let selection = client?.selectedRange() ?? NSRange(location: NSNotFound, length: NSNotFound)
+            if event.type == .flagsChanged { return vk_im_handle_event(cgEvent) }
+            let selection = client?.selectedRange() ?? insertionPoint
+            let terminal = bundleID == "com.mitchellh.ghostty" || bundleID == "com.raphaelamorim.rio"
+            // Terminals can report (0, 0) at every keystroke. Other clients
+            // sometimes lack a document range only for the first word.
+            if let client, markedWord.isActive || ((terminal || selection.location == NSNotFound ||
+                selection.length == NSNotFound) && !IsSecureEventInputEnabled()) {
+                let ascii = event.characters?.utf8
+                let printable = ascii?.count == 1 ? ascii?.first.flatMap { (32..<127).contains($0) ? $0 : nil } : nil
+                let consumed = markedWord.handle(cgEvent, ascii: printable, mark: { text in
+                    client.setMarkedText(text, selectionRange: NSRange(location: text.utf16.count, length: 0),
+                                         replacementRange: self.insertionPoint)
+                }, commit: { client.insertText($0, replacementRange: self.insertionPoint) })
+                if let consumed {
+                    replacement.reset()
+                    return consumed
+                }
+            }
             if event.type == .keyDown, replacement.prepare(selection: selection) { vk_im_reset() }
             if event.type == .keyDown, event.keyCode == 51,
                event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
@@ -52,6 +74,7 @@ final class InputController: IMKInputController {
             }
             return consumed
         default: // a click in the text moves the caret
+            finishMarkedWord(sender)
             vk_im_reset()
             replacement.reset()
             return false
@@ -66,7 +89,17 @@ final class InputController: IMKInputController {
         replacement.reset()
     }
 
+    private func finishMarkedWord(_ sender: Any!) {
+        markedWord.finish { (sender as? IMKTextInput)?.insertText($0, replacementRange: insertionPoint) }
+    }
+
+    override func commitComposition(_ sender: Any!) {
+        if markedWord.isActive { finishMarkedWord(sender) }
+        else { super.commitComposition(sender) }
+    }
+
     override func deactivateServer(_ sender: Any!) {
+        finishMarkedWord(sender)
         vk_im_reset()
         replacement.reset()
     }

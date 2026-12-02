@@ -16,11 +16,8 @@ else {
 }
 
 ImSettings.startAtLaunch()
-// Clicks move the caret; a passive global monitor needs no permission.
-let clickMonitor = NSEvent.addGlobalMonitorForEvents(
-    matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
-) { _ in vk_im_reset() }
-
-withExtendedLifetime((server, clickMonitor)) {
+// InputController handles clicks and caret movement in the focused client.
+// A second, asynchronous global click reset can split the first word typed.
+withExtendedLifetime(server) {
     NSApplication.shared.run()
 }
