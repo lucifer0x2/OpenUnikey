@@ -124,6 +124,9 @@ thì cả hệ thống bị treo input. OpenUnikey phòng chuyện này bằng c
 - khi macOS báo tap timeout 2 lần trong 10 giây, tap tự dừng và chờ 15 giây, gấp đôi
   sau mỗi lần lặp lại (tối đa 8 phút). Sự kiện này được ghi log `OpenUnikey:`.
 
+Phím gõ trong lúc tap bị macOS tắt không tới engine, nên khi tap được bật lại engine quên
+từ đang gõ thay vì sửa tiếp một từ mà màn hình không còn giống.
+
 ## Kiểm thử với văn bản dài
 
 ```bash

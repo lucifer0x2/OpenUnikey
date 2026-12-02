@@ -12,6 +12,7 @@
 #include <thread>
 
 #include "tap/key_log.hpp"
+#include "tap/shared_state.hpp"
 
 namespace vk {
 
@@ -42,7 +43,9 @@ CGEventRef ManagedTap::callback(CGEventTapProxy proxy, CGEventType type, CGEvent
     auto* runtime = static_cast<Runtime*>(user);
     if (type == kCGEventTapDisabledByTimeout || type == kCGEventTapDisabledByUserInput) {
         const bool reenable = runtime->guard.allowReenable(TapGuard::Clock::now(), AXIsProcessTrusted());
-        // Keys pressed while it was off never reached the engine.
+        // Keys pressed while it was off never reached the engine: the word it
+        // remembers may no longer be the one on screen.
+        sharedState().resetRequested.store(true);
         logKeyNote(std::string(runtime->owner->name_) +
                    (type == kCGEventTapDisabledByTimeout ? " disabled by timeout"
                                                          : " disabled by user input") +
