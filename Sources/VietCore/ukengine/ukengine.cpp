@@ -2546,6 +2546,7 @@ void UkEngine::synchKeyStrokeBuffer() {
     // several keys (aa, dd, a tone key and the key that undid it), and the
     // stray keys came back when the word was restored ("pussh", two
     // Backspaces, "sh" and Space gave "pussh" instead of "push").
+    resyncSingleMode();
     if (resyncWordKeyStrokes())
         return;
     // synchronize with key-stroke buffer

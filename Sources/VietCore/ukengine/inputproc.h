@@ -90,6 +90,8 @@ protected:
     UkInputMethod m_im;
     int m_keyMap[256];
 
+    UkCharType charType(unsigned int keyCode) const;
+
     void useBuiltIn(UkKeyMapping *map);
 };
 

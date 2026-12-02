@@ -26,3 +26,15 @@ so fixes can be merged back and forth.
   `resyncWordKeyStrokes`, which keeps the keys that still type the word
   (checked by typing them in a scratch engine), and clears the key buffer when
   the char buffer is empty.
+- `ukengine.h`, `ukengine.cpp`, `keystroke_sync.cpp`: a word with `đ` turns
+  spell checking off (`m_singleMode`) until the next word break, even when
+  Backspace deleted the `đ`. The word typed in its place was then never
+  restored: `dd`, Backspace, `server`, Space gave `sẻvẻ`. `synchKeyStrokeBuffer`
+  now calls `resyncSingleMode`, which sets the mode from what is left of the
+  word.
+- `inputproc.h`, `inputproc.cpp`: a digit was a non-Vietnamese char inside the
+  word, so a Vietnamese word followed by digits went back to its keys at the
+  next break (`nawm2020`, Space gave `nawm2020`). `charType` now makes a digit
+  a word break when the input method gives it no action (Telex, not VNI).
+  The other side of it: `w3c` is `ư3c` now, as `w.` already was `ư.`; type
+  `ww3c`.

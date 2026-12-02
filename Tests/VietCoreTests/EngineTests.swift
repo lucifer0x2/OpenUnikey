@@ -126,6 +126,33 @@ struct TelexTests {
         #expect(typed(keys) == expected)
     }
 
+    /// A word with đ is never spell-checked; deleting the đ must end that, or
+    /// the word typed in its place is not restored at its end.
+    @Test(arguments: [
+        ("len dd\u{8}server ", "len server "), ("len ddi\u{8}\u{8}windows ", "len windows "),
+        ("ddi\u{8}\u{8}server ", "server "), ("abdd\u{8}\u{8}\u{8}\u{8}server ", "server "),
+        // still a word with đ: unchanged
+        ("ddi server ", "đi server "), ("ddi \u{8}eeuf ", "điều "), ("ddt ", "đt "),
+    ])
+    func deletingDdTurnsSpellCheckBackOn(keys: String, expected: String) {
+        #expect(typed(keys) == expected)
+    }
+
+    /// A digit ends the word like punctuation does: the Vietnamese word before
+    /// it stays, and a non-Vietnamese one is restored right at the digit.
+    @Test(arguments: [
+        ("nawm2020 ", "năm2020 "), ("lowsp12 ", "lớp12 "), ("caaps3,", "cấp3,"), ("ddieeuf5a ", "điều5a "),
+        ("soos1 laf ", "số1 là "), ("windows10 ", "windows10 "), ("utf8 ", "utf8 "), ("text2 ", "text2 "),
+        ("top10 ", "top10 "), ("2020 nawm", "2020 năm"), ("lowsp1text ", "lớp1text "),
+        // the digit deleted, the word goes on, as after a deleted space
+        ("nawm2\u{8}s", "nắm"), ("nuwow5\u{8}cs", "nước"),
+        // the price: a lone w or a toned vowel before a digit is Vietnamese
+        ("w3c ", "ư3c "), ("ww3c ", "w3c "),
+    ])
+    func digitsEndTheWord(keys: String, expected: String) {
+        #expect(typed(keys) == expected)
+    }
+
     @Test func separatorsStartANewWord() {
         #expect(typed("as.") == "á.")
         #expect(typed("as\ns") == "á\ns")

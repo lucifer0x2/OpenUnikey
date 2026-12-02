@@ -17,6 +17,21 @@ constexpr int kMaxReplays = 256;
 
 } // namespace
 
+// A word with a đ in it is never spell-checked (m_singleMode), and upstream
+// only turns that off at a word break. So after "dd" and a Backspace the next
+// word typed in its place was not checked either: "server" stayed "sẻvẻ".
+// After a Backspace the mode follows what is left of the word, including a
+// word reopened by deleting the break after it.
+void UkEngine::resyncSingleMode() {
+    m_singleMode = false;
+    for (int i = m_current; i >= 0 && m_buffer[i].form != vnw_empty; i--) {
+        if (m_buffer[i].vnSym == vnl_dd) {
+            m_singleMode = true;
+            return;
+        }
+    }
+}
+
 bool UkEngine::sameWordAs(const UkEngine &other, int wordStart) const {
     if (other.m_current != m_current - wordStart)
         return false;

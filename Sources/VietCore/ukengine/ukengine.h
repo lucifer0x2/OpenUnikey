@@ -144,6 +144,7 @@ protected:
     // OpenUnikey (keystroke_sync.cpp): after Backspace, keep exactly the keys
     // that still type the word; false leaves the buffer to the upstream code.
     bool resyncWordKeyStrokes();
+    void resyncSingleMode();
     bool sameWordAs(const UkEngine &other, int wordStart) const;
     bool lastWordHasVnMark() const;
     bool lastWordIsNonVn() const;

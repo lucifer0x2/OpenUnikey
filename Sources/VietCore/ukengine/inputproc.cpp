@@ -256,7 +256,7 @@ void UkInputProcessor::keyCodeToEvent(unsigned int keyCode, UkKeyEvent &ev) {
         ev.vnSym = IsoToVnLexi(keyCode);
         ev.chType = (ev.vnSym == vnl_nonVnChar) ? ukcNonVn : ukcVn;
     } else {
-        ev.chType = UkcMap[keyCode];
+        ev.chType = charType(keyCode);
         ev.evType = m_keyMap[keyCode];
 
         if (ev.evType >= vneTone0 && ev.evType <= vneTone5) {
@@ -285,7 +285,7 @@ void UkInputProcessor::keyCodeToSymbol(unsigned int keyCode, UkKeyEvent &ev) {
     if (keyCode > 255) {
         ev.chType = (ev.vnSym == vnl_nonVnChar) ? ukcNonVn : ukcVn;
     } else {
-        ev.chType = UkcMap[keyCode];
+        ev.chType = charType(keyCode);
     }
 }
 
@@ -293,6 +293,17 @@ void UkInputProcessor::keyCodeToSymbol(unsigned int keyCode, UkKeyEvent &ev) {
 UkCharType UkInputProcessor::getCharType(unsigned int keyCode) const {
     if (keyCode > 255)
         return (IsoToVnLexi(keyCode) == vnl_nonVnChar) ? ukcNonVn : ukcVn;
+    return charType(keyCode);
+}
+
+//-------------------------------------------
+// OpenUnikey: a digit the input method gives no action (Telex) ends the word,
+// like punctuation. Upstream keeps it in the word as a non-Vietnamese char,
+// so the whole word went back to its keys at the next break: "nawm2020" and
+// a space gave "nawm2020", not "năm2020". For keyCode <= 255.
+UkCharType UkInputProcessor::charType(unsigned int keyCode) const {
+    if (keyCode >= '0' && keyCode <= '9' && m_keyMap[keyCode] == vneNormal)
+        return ukcWordBreak;
     return UkcMap[keyCode];
 }
 
