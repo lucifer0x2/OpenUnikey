@@ -1,8 +1,11 @@
 // OpenUnikey - Vietnamese input for macOS. GPL v2 or later.
 #include "tap/space_switcher.hpp"
 
+#include "tap/dock_swipe.hpp"
+
 #include <ApplicationServices/ApplicationServices.h>
 #include <dispatch/dispatch.h>
+#include <os/log.h>
 
 namespace vk {
 namespace {
@@ -14,6 +17,7 @@ constexpr CGKeyCode kRightArrow = 124;
 // shortcut is registered as Control + (Fn) arrow and matches on them.
 constexpr CGEventFlags kArrowFlags =
     kCGEventFlagMaskControl | kCGEventFlagMaskSecondaryFn | kCGEventFlagMaskNumericPad;
+constexpr double kDefaultSwipeVelocity = 15;
 
 void post(CGKeyCode key, bool down, CGEventFlags flags, CGEventType type = kCGEventKeyDown) {
     CGEventRef event = CGEventCreateKeyboardEvent(nullptr, key, down);
@@ -24,8 +28,30 @@ void post(CGKeyCode key, bool down, CGEventFlags flags, CGEventType type = kCGEv
     CFRelease(event);
 }
 
-void typeShortcut(void* context) {
-    const auto arrow = static_cast<CGKeyCode>(reinterpret_cast<uintptr_t>(context));
+// How fast the Dock's slide runs. Beta: `defaults write io.github.openunikey
+// spaceSwipeVelocity -int N` tunes it without a rebuild (read on each switch).
+double swipeVelocity() {
+    CFStringRef app = CFSTR("io.github.openunikey");
+    CFPreferencesAppSynchronize(app);
+    Boolean valid = false;
+    const CFIndex value = CFPreferencesGetAppIntegerValue(CFSTR("spaceSwipeVelocity"), app, &valid);
+    return valid && value > 0 ? (double)value : kDefaultSwipeVelocity;
+}
+
+void switchNow(void* context) {
+    const auto direction = static_cast<SpaceDirection>(reinterpret_cast<uintptr_t>(context));
+    const bool right = direction == SpaceDirection::Right;
+    if (dockSwipeSupported()) {
+        const double velocity = swipeVelocity();
+        if (postDockSwipe(direction, velocity)) {
+            os_log_info(OS_LOG_DEFAULT, "OpenUnikey: Space %{public}s by dock swipe, velocity %d",
+                        right ? "right" : "left", (int)velocity);
+            return;
+        }
+    }
+    os_log_info(OS_LOG_DEFAULT, "OpenUnikey: Space %{public}s by Control+arrow",
+                right ? "right" : "left");
+    const CGKeyCode arrow = direction == SpaceDirection::Left ? kLeftArrow : kRightArrow;
     post(kControlKey, true, kCGEventFlagMaskControl, kCGEventFlagsChanged);
     post(arrow, true, kArrowFlags);
     post(arrow, false, kArrowFlags);
@@ -41,8 +67,8 @@ dispatch_queue_t shortcutQueue() {
 } // namespace
 
 void switchSpace(SpaceDirection direction) {
-    const CGKeyCode arrow = direction == SpaceDirection::Left ? kLeftArrow : kRightArrow;
-    dispatch_async_f(shortcutQueue(), reinterpret_cast<void*>(uintptr_t{arrow}), typeShortcut);
+    dispatch_async_f(shortcutQueue(), reinterpret_cast<void*>(static_cast<uintptr_t>(direction)),
+                     switchNow);
 }
 
 } // namespace vk

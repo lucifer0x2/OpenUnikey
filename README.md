@@ -18,7 +18,10 @@ phím đổi nguồn khi đang ở ABC và tính năng chuột.
   phím 🌐 của macOS cũng được
 - Sửa lỗi gợi ý trên thanh địa chỉ trình duyệt bằng ký tự đệm (Chrome, Edge, Arc, Brave,
   Safari, Firefox…)
-- Beta: nút chuột 4/5 chuyển Space phải/trái (bật trong Tuỳ chọn)
+- Beta: nút chuột 4/5 chuyển Space phải/trái (bật trong Tuỳ chọn). Từ macOS 27 dùng cú
+  vuốt trackpad giả nên bấm ngược giữa lúc trượt vẫn quay lại ngay; tốc độ trượt chỉnh bằng
+  `defaults write io.github.openunikey spaceSwipeVelocity -int N` (mặc định 15, lớn hơn là
+  nhanh hơn). macOS cũ hơn dùng Control + mũi tên
 - Khởi động cùng macOS
 
 ## Cấu trúc
@@ -160,3 +163,6 @@ defaults delete io.github.openunikey keyLogging             # tắt, rồi mở 
 
 GNU GPL phiên bản 2 trở lên (xem `LICENSE`). ukengine © 2000-2005 Phạm Kim Long,
 giấy phép LGPL-2.0-or-later, có một chỉnh sửa ghi trong `Sources/VietCore/ukengine/README.md`.
+Cách tạo cú vuốt dock swipe giả (`Sources/VietCore/tap/dock_swipe.cpp`) dựa trên phần
+dịch ngược của [InstantSpaceSwitcher](https://github.com/jurplel/InstantSpaceSwitcher) (MIT)
+và [iss](https://github.com/joshuarli/iss) (0BSD).
